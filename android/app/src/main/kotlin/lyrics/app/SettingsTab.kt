@@ -142,7 +142,11 @@ fun SettingsTab(set: Settings, nav: Nav, queue: Queue, offsets: Offsets, kinds: 
         if (q.isNotEmpty() && !titleHit && words.none { it.lowercase().contains(q) }) return
         val open = q.isNotEmpty() || opened.split('\n').contains(title)
         val turn by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f, label = "chev")
-        Column(Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Mild.t(0.04f))
+        // The rounded surface WITHOUT a clip: the header's focus ring stands
+        // a margin outside the header, and a card-level clip would cut it
+        // away -- invisible when the section is shut, half a ring when open.
+        Column(Modifier.padding(top = 10.dp).fillMaxWidth()
+            .background(Mild.t(0.04f), RoundedCornerShape(12.dp))
             .border(1.dp, Mild.t(0.10f), RoundedCornerShape(12.dp))) {
             Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(enabled = q.isEmpty()) {
                     val all = opened.split('\n').filter { it.isNotEmpty() }

@@ -97,7 +97,16 @@ object TvRingCircle : Indication {
 private fun ringInstance(interactionSource: InteractionSource, circle: Boolean): IndicationInstance {
     val focused = remember(interactionSource) { mutableStateOf(false) }
     LaunchedEffect(interactionSource) {
-        interactionSource.interactions.collect { focused.value = it is FocusInteraction.Focus }
+        // Only the focus interactions move the ring: a Click or Release in
+        // the middle of holding focus must not un-light it, or pressing OK
+        // on a row would take its ring away while it still holds focus.
+        interactionSource.interactions.collect {
+            focused.value = when (it) {
+                is FocusInteraction.Focus -> true
+                is FocusInteraction.Unfocus -> false
+                else -> focused.value
+            }
+        }
     }
     return remember(interactionSource, focused, circle) { RingInstance(focused, circle) }
 }
