@@ -33,6 +33,13 @@ fun HomeTab(queue: Queue, kinds: Kinds, nav: Nav, nowTitle: String, nowArtist: S
             onAllowLibrary: () -> Unit, onAllowFollow: () -> Unit, bottom: androidx.compose.ui.unit.Dp) {
     @Suppress("UNUSED_EXPRESSION") queue.scanned
     val ctx = LocalContext.current
+    val tv = isTv()
+    // A TV's shelf of covers wants bigger cards than a phone's; the rows of
+    // picks want more of them across the wide screen.
+    val shelfCard = if (tv) 200.dp else 140.dp
+    val shelfTile = if (tv) 190.dp else 130.dp
+    val pickCols = if (tv) 4 else 2
+    val recentCount = if (tv) 4 else 3
     val station = queue.stationRef
     val tracks = queue.tracks
     val chart by produceState<List<SpTrack>?>(null) { value = withContext(Dispatchers.IO) { SpotifyLib.tracks(ctx, SpotifyLib.GLOBAL_TOP, 50) } }
@@ -94,7 +101,7 @@ fun HomeTab(queue: Queue, kinds: Kinds, nav: Nav, nowTitle: String, nowArtist: S
                 picks.isEmpty() -> Text("Play a few songs and this fills in from what you listen to.", color = Mild.t(0.55f), fontSize = 13.5.sp)
             }
             val list = picks.map { it.track }
-            for ((row, pair) in picks.withIndex().chunked(2).withIndex()) {
+            for ((row, pair) in picks.withIndex().chunked(pickCols).withIndex()) {
                 Row(Modifier.padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     for ((i, p) in pair) key(p.track.title + p.track.artist) {
                         val q by produceState<String?>(null, p.track.title) {
@@ -104,7 +111,7 @@ fun HomeTab(queue: Queue, kinds: Kinds, nav: Nav, nowTitle: String, nowArtist: S
                              badge = if (q == "syllable") "Word-by-word" else "", artUrl = p.track.art,
                              modifier = Modifier.weight(1f)) { nav.playSpotify(list, i) }
                     }
-                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    repeat(pickCols - pair.size) { Spacer(Modifier.weight(1f)) }
                 }
                 @Suppress("UNUSED_EXPRESSION") row
             }
@@ -113,9 +120,9 @@ fun HomeTab(queue: Queue, kinds: Kinds, nav: Nav, nowTitle: String, nowArtist: S
         // From every player followed, as the desktop's is; this phone's own
         // plays where nothing has been heard elsewhere yet.
         val heard = remember { Heard.get(ctx) }
-        val recent = remember(queue.version, tracks.size, heard.version) {
-            heard.recent(3).map { it.asSp() }.ifEmpty {
-                Suggest.recent(station, 3).map { SpTrack("", it.title, it.artist, it.album, "", it.length) }
+        val recent = remember(queue.version, tracks.size, heard.version, recentCount) {
+            heard.recent(recentCount).map { it.asSp() }.ifEmpty {
+                Suggest.recent(station, recentCount).map { SpTrack("", it.title, it.artist, it.album, "", it.length) }
             }
         }
         if (recent.isNotEmpty()) Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp)) {
@@ -126,7 +133,7 @@ fun HomeTab(queue: Queue, kinds: Kinds, nav: Nav, nowTitle: String, nowArtist: S
                     Tile(queue, local, t.album, t.title, t.artist, titleSize = 14.5.sp, artUrl = t.art,
                          modifier = Modifier.weight(1f)) { nav.playSpotify(recent, i) }
                 }
-                repeat(3 - recent.size) { Spacer(Modifier.weight(1f)) }
+                repeat(recentCount - recent.size) { Spacer(Modifier.weight(1f)) }
             }
         }
 
@@ -155,11 +162,11 @@ fun HomeTab(queue: Queue, kinds: Kinds, nav: Nav, nowTitle: String, nowArtist: S
             Text("From artists you play", color = Mild.t(0.55f), fontSize = 13.5.sp, fontWeight = FontWeight.Medium,
                  modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp))
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                for (r in soon.take(12)) Column(Modifier.width(140.dp).clip(RoundedCornerShape(10.dp)).clickable {
+                for (r in soon.take(12)) Column(Modifier.width(shelfCard).clickable {
                     if (r.url.isNotEmpty()) runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
                         android.net.Uri.parse(r.url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                }) {
-                    Art(r.art.ifEmpty { null }, r.art.ifEmpty { null }, 320, r.title, Modifier.size(140.dp), radius = 8.dp)
+                }.clip(RoundedCornerShape(10.dp))) {
+                    Art(r.art.ifEmpty { null }, r.art.ifEmpty { null }, 320, r.title, Modifier.size(shelfCard), radius = 8.dp)
                     Text(r.title, color = Mild.t, fontSize = 14.5.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                          overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
                     Text(r.artist, color = Mild.t(0.55f), fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -176,7 +183,7 @@ fun HomeTab(queue: Queue, kinds: Kinds, nav: Nav, nowTitle: String, nowArtist: S
                 sp.forEachIndexed { i, t ->
                     val local = remember(t, tracks.size) { queue.localNamed(t.title, t.artist) }
                     Tile(queue, local, t.album, t.title, t.artist, titleSize = 14.sp, artUrl = t.art,
-                         modifier = Modifier.width(130.dp)) { nav.playSpotify(sp, i) }
+                         modifier = Modifier.width(shelfTile)) { nav.playSpotify(sp, i) }
                 }
             }
         }
@@ -211,9 +218,10 @@ fun HomeTab(queue: Queue, kinds: Kinds, nav: Nav, nowTitle: String, nowArtist: S
                 ShelfTitle(shelf.title, Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp))
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    for (it in shelf.items.take(10)) Column(Modifier.width(140.dp).clip(RoundedCornerShape(10.dp))
-                        .clickable { nav.open(LibPage.Spotify(it.uri, it.name, it.sub)) }) {
-                        Art(it.art.ifEmpty { null }, it.art.ifEmpty { null }, 320, it.name, Modifier.size(140.dp), radius = 8.dp)
+                    for (it in shelf.items.take(10)) Column(Modifier.width(shelfCard)
+                        .clickable { nav.open(LibPage.Spotify(it.uri, it.name, it.sub)) }
+                        .clip(RoundedCornerShape(10.dp))) {
+                        Art(it.art.ifEmpty { null }, it.art.ifEmpty { null }, 320, it.name, Modifier.size(shelfCard), radius = 8.dp)
                         Text(it.name, color = Mild.t, fontSize = 14.5.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                              overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
                         if (it.sub.isNotEmpty()) Text(it.sub, color = Mild.t(0.55f), fontSize = 12.5.sp, maxLines = 2,
@@ -251,13 +259,15 @@ fun HomeTab(queue: Queue, kinds: Kinds, nav: Nav, nowTitle: String, nowArtist: S
     }
 }
 
+
+
 @Composable
 private fun ShelfHead(title: String, note: String = "", seeAll: () -> Unit) {
     Column(Modifier.padding(bottom = if (note.isEmpty()) 10.dp else 0.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
             ShelfTitle(title, Modifier.weight(1f))
             Text("See all", color = Mild.t(0.62f), fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold,
-                 modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = seeAll).padding(4.dp))
+                 modifier = Modifier.clickable(onClick = seeAll).clip(RoundedCornerShape(6.dp)).padding(4.dp))
         }
         if (note.isNotEmpty()) Text(note, color = Mild.t(0.55f), fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
     }

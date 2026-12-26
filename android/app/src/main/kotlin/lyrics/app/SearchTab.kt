@@ -17,6 +17,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
@@ -111,6 +112,8 @@ fun SearchTab(queue: Queue, kinds: Kinds, likes: Likes, nav: Nav, onLyricHit: (T
     }
     fun keep(kind: String) { recentStore.add(query, kind); recents = recentStore.all() }
 
+    var fieldHeld by remember { mutableStateOf(false) }
+    TvFieldBack(fieldHeld)
     Column(Modifier.fillMaxSize()) {
         PageTitle("Search")
         // The field: 52 high, a faint fill, the magnifier and a round clear button.
@@ -126,7 +129,7 @@ fun SearchTab(queue: Queue, kinds: Kinds, likes: Likes, nav: Nav, onLyricHit: (T
                                           fontFamily = lyrics.viewer.displayFamily()),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { keep(if (tab == "Lyrics") "Lyrics" else "Search") }),
-                    modifier = Modifier.fillMaxWidth())
+                    modifier = Modifier.fillMaxWidth().tvFieldKeys().onFocusChanged { fieldHeld = it.isFocused })
             }
             if (q.isNotEmpty()) RoundIcon(Icons.closeBold, "Clear", size = 28.dp, glyph = 12.dp, bg = Mild.t(0.10f)) { q = "" }
             // Name the music playing around the phone, and follow its words.
@@ -155,8 +158,8 @@ fun SearchTab(queue: Queue, kinds: Kinds, likes: Likes, nav: Nav, onLyricHit: (T
                     Text("RECENT SEARCHES", color = Mild.t(0.55f), fontSize = 13.sp, fontWeight = FontWeight.Bold,
                          letterSpacing = 0.52.sp, modifier = Modifier.weight(1f))
                     Text("Clear", color = Mild.t(0.62f), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold,
-                         modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { recentStore.clear(); recents = recentStore.all() }
-                             .padding(horizontal = 10.dp, vertical = 6.dp))
+                         modifier = Modifier.clickable { recentStore.clear(); recents = recentStore.all() }
+                             .clip(RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 6.dp))
                 }
                 // Each row's press shape reaches past the icon and the words,
                 // so the highlight is a box around the row, not an edge beside it.
@@ -164,8 +167,9 @@ fun SearchTab(queue: Queue, kinds: Kinds, likes: Likes, nav: Nav, onLyricHit: (T
                         val grow = 10.dp.roundToPx()
                         val p = m.measure(c.copy(minWidth = c.maxWidth + grow * 2, maxWidth = c.maxWidth + grow * 2))
                         layout(c.maxWidth, p.height) { p.place(-grow, 0) }
-                    }.heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp))
-                    .clickable { q = rq; tab = if (kind == "Lyrics") "Lyrics" else TABS[0] }.padding(start = 10.dp),
+                    }.heightIn(min = 48.dp)
+                    .clickable { q = rq; tab = if (kind == "Lyrics") "Lyrics" else TABS[0] }
+                    .clip(RoundedCornerShape(10.dp)).padding(start = 10.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Glyph(Icons.clock, 18.dp, Mild.t(0.55f))
                     Text(rq, color = Mild.t, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
@@ -299,7 +303,7 @@ fun SearchTab(queue: Queue, kinds: Kinds, likes: Likes, nav: Nav, onLyricHit: (T
 private fun LyricHit(queue: Queue, t: Track, line: String, query: String, onClick: () -> Unit) {
     val text = line.trim()
     val k = text.lowercase().indexOf(query.lowercase())
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(8.dp),
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clip(RoundedCornerShape(8.dp)).padding(8.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Art(t.uri, queue.artOf(t), 96, t.album, Modifier.size(44.dp), radius = 6.dp)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {

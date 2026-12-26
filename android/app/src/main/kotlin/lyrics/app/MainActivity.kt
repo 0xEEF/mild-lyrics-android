@@ -161,6 +161,9 @@ class MainActivity : ComponentActivity() {
                     window?.let { androidx.core.view.WindowCompat.getInsetsController(it, it.decorView)
                         .isAppearanceLightStatusBars = light }
                 }
+                // On a TV the ring is how the remote says where it stands:
+                // given to every clickable at once, since none were told to ask.
+                val tv = isTv()
                 MaterialTheme(
                     colorScheme = scheme,
                     typography = MaterialTheme.typography.let { t ->
@@ -186,7 +189,9 @@ class MainActivity : ComponentActivity() {
                             color = MaterialTheme.colorScheme.background,
                         ) {
                             androidx.compose.runtime.CompositionLocalProvider(
-                                lyrics.viewer.LocalInkLight provides light) {
+                                lyrics.viewer.LocalInkLight provides light,
+                                androidx.compose.foundation.LocalIndication provides
+                                    (if (tv) TvRing else androidx.compose.foundation.LocalIndication.current)) {
                                 Box(Modifier.fillMaxSize()) { Screen(); RemoteVolume(Modifier.align(androidx.compose.ui.Alignment.TopCenter)) }
                             }
                         }
@@ -301,6 +306,7 @@ private var imported by mutableIntStateOf(0)
 @Composable
 private fun Screen() {
     val context = LocalContext.current
+    val tv = isTv()
     // Shared with the floating mini player, which follows while this screen is away.
     val follow = remember { Follow.get(context) }
     val nowPlaying = follow.nowPlaying
@@ -872,7 +878,12 @@ private fun Screen() {
     }
     // The desktop's single keys, for a keyboard or a TV remote.
     val keys = remember { androidx.compose.ui.focus.FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { keys.requestFocus() } }
+    // The root only holds the focus on a phone or a keyboard: on a TV a
+    // focused box swallows the remote's arrows (a container's focus search
+    // enters its children from a zero-sized rect and finds nothing), so the
+    // TV leaves the focus to the controls themselves -- the first key press
+    // lands it on the first real one.
+    LaunchedEffect(Unit) { if (!tv) runCatching { keys.requestFocus() } }
     fun lineAround(step: Int): Double? {
         val starts = rows.filter { !it.background }.mapNotNull { it.start }.distinct().sorted()
         val here = shownAt()
@@ -948,7 +959,8 @@ private fun Screen() {
     }
     // After the focused field, not before it: the search box must get its
     // letters, and only what nothing else wanted is a shortcut.
-    Box(Modifier.fillMaxSize().focusRequester(keys).focusable().onKeyEvent { ev ->
+    Box(Modifier.fillMaxSize().then(if (tv) Modifier else Modifier.focusRequester(keys).focusable())
+        .onKeyEvent { ev ->
         if (ev.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onKeyEvent false
         val k = ev.key
         val K = androidx.compose.ui.input.key.Key
@@ -956,10 +968,10 @@ private fun Screen() {
             k == K.Spacebar || k == K.MediaPlayPause -> nowPlaying.toggle()
             k == K.N || k == K.MediaNext -> nowPlaying.next()
             k == K.P || k == K.MediaPrevious -> nowPlaying.previous()
-            k == K.DirectionDown && np.open -> lineAround(1)?.let { seekPlayer(it + total) }
-            k == K.DirectionUp && np.open -> lineAround(-1)?.let { seekPlayer(it + total) }
-            k == K.DirectionRight && np.open -> seekPlayer(clockNow.doubleValue + 5)
-            k == K.DirectionLeft && np.open -> seekPlayer((clockNow.doubleValue - 5).coerceAtLeast(0.0))
+            k == K.DirectionDown && np.open && !tv -> lineAround(1)?.let { seekPlayer(it + total) }
+            k == K.DirectionUp && np.open && !tv -> lineAround(-1)?.let { seekPlayer(it + total) }
+            k == K.DirectionRight && np.open && !tv -> seekPlayer(clockNow.doubleValue + 5)
+            k == K.DirectionLeft && np.open && !tv -> seekPlayer((clockNow.doubleValue - 5).coerceAtLeast(0.0))
             k == K.LeftBracket -> offsets.setSong(key, ((offsets.song(key) - if (ev.isShiftPressed) 0.01f else 0.05f) * 100).let { Math.round(it) / 100f })
             k == K.RightBracket -> offsets.setSong(key, ((offsets.song(key) + if (ev.isShiftPressed) 0.01f else 0.05f) * 100).let { Math.round(it) / 100f })
             k == K.Zero -> offsets.setSong(key, 0f)
@@ -980,11 +992,15 @@ private fun Screen() {
         val calmNow = remember(context) { reducedMotion(context) }
         val creditFaces = rememberCreditFaces(held?.body, set.creditFaces)
         val creditBlock = remember(held?.body, held?.from, set.creditFaces) { creditRows(held?.body, held?.from ?: "", set.creditFaces) }
-        val motion = rememberMotionCover(set.motionArt && Power.kept(set.batteryMotionArt), reading?.meta?.artist ?: "", reading?.meta?.album ?: "",
-                                         reading?.meta?.title ?: "")
+    val motion = rememberMotionCover(set.motionArt && Power.kept(set.batteryMotionArt), reading?.meta?.artist ?: "", reading?.meta?.album ?: "",
+                                     reading?.meta?.title ?: "")
+    // The song time the remote last jumped a line to: the words stand a wash
+    // under the line it landed on, as the desktop stands one under a pointer.
+    var linePick by remember { mutableDoubleStateOf(-1.0) }
         Shell(
             nav = nav, np = np, set = set, queue = queue, kinds = kinds, likes = likes, offsets = offsets,
             now = now, act = act, full = full, canRead = canRead, canFollow = allowed,
+            onLinePick = { linePick = it },
             onAllowLibrary = { if (mayRead()) canRead = true else askAudio.launch(audioPermission) },
             onAllowFollow = { context.startActivity(nowPlaying.grantIntent()) },
             background = {
@@ -1032,6 +1048,7 @@ private fun Screen() {
                     else Box(Modifier.fillMaxSize()) {
                     LyricColumn(game?.let { g -> remember(rows, g) { g.masked(rows) } } ?: rows, shownAt(), set, art.palette,
                         modifier = Modifier.fillMaxSize(),
+                        pickAt = linePick,
                         credits = creditBlock.rows, creditLinks = creditBlock.links, trackId = held?.tid ?: "",
                         // The clock only moves where the player took the command: a
                         // session that ignores a seek would leave the words somewhere the
@@ -1451,8 +1468,8 @@ private fun EmptyLyrics(saying: String, why: String, more: String, offline: Bool
 
 @Composable
 private fun DarkButton(label: String, go: () -> Unit, quiet: Boolean = false) {
-    Box(Modifier.heightIn(min = 40.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(9.dp))
-        .background(Mild.INK.copy(alpha = if (quiet) 0.05f else 0.10f)).clickable(onClick = go).padding(horizontal = 16.dp),
+    Box(Modifier.heightIn(min = 40.dp).clickable(onClick = go)
+        .background(Mild.INK.copy(alpha = if (quiet) 0.05f else 0.10f)).clip(androidx.compose.foundation.shape.RoundedCornerShape(9.dp)).padding(horizontal = 16.dp),
         contentAlignment = androidx.compose.ui.Alignment.Center) {
         Text(label, color = Mild.INK, fontSize = if (quiet) 14.sp else 16.sp, fontWeight = FontWeight.Bold)
     }

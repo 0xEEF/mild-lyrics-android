@@ -123,8 +123,8 @@ fun NowPlayingHeader(
                 color = Color(0xFFEAEAEA).copy(alpha = 0.55f),
                 fontSize = 22.sp,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(18.dp))
                     .clickable(onClickLabel = "More: player, sources, settings, library") { onMore() }
+                    .clip(RoundedCornerShape(18.dp))
                     // 48dp of target for a glyph a third of that, which is
                     // Android's minimum and not negotiable on a phone.
                     .padding(horizontal = 14.dp, vertical = 10.dp),

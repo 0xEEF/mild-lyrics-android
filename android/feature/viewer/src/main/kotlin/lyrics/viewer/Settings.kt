@@ -249,6 +249,13 @@ class Settings(context: Context) {
     /** Keep the screen on while there are words to read. */
     var keepAwake by flag("keep_awake", true)
 
+    /**
+     * Run the TV's chrome and layouts (side rail, focus ring, remote keys) on
+     * this device even though it is not a TV -- for phones and tablets whose
+     * screens are portrait. Off by default: the touch UI stays as it was.
+     */
+    var tvMode by flag("tv_mode", false)
+
     /** Whether the first-launch walk-through has been seen. */
     var onboarded by flag("onboarded", false)
 

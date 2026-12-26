@@ -193,8 +193,9 @@ fun SplitDialog(state: EditorState, a: Ask.Split, close: () -> Unit) {
             for ((i, ch) in text.withIndex()) {
                 if (i > 0) {
                     val on = i in cuts
-                    Box(Modifier.width(18.dp).height(44.dp).clip(RoundedCornerShape(6.dp))
-                        .clickable { cuts = if (on) cuts - i else cuts + i },
+                    Box(Modifier.width(18.dp).height(44.dp)
+                        .clickable { cuts = if (on) cuts - i else cuts + i }
+                        .clip(RoundedCornerShape(6.dp)),
                         contentAlignment = Alignment.Center) {
                         Box(Modifier.width(if (on) 3.dp else 1.dp).height(if (on) 34.dp else 18.dp)
                             .background(if (on) Ed.accent else Ed.faint))

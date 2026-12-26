@@ -140,7 +140,7 @@ private fun Timing(set: Settings, offsets: Offsets, songKey: String, onGestures:
 
 @Composable
 private fun Step(label: String, onClick: () -> Unit) =
-    Box(Modifier.heightIn(min = 38.dp).clip(RoundedCornerShape(9.dp)).background(Mild.t(0.10f)).clickable(onClick = onClick)
+    Box(Modifier.heightIn(min = 38.dp).clickable(onClick = onClick).background(Mild.t(0.10f)).background(Mild.t(0.10f)).clip(RoundedCornerShape(9.dp))
         .padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
         Text(label, color = Mild.t, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }

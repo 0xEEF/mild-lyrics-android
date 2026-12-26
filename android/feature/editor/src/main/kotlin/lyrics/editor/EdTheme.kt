@@ -75,9 +75,9 @@ fun <T> Seg(items: List<T>, picked: T, label: (T) -> String, modifier: Modifier 
     Row(modifier.glass(RoundedCornerShape(12.dp)).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         for (it in items) {
             val on = it == picked
-            Box(Modifier.weight(1f).clip(RoundedCornerShape(9.dp))
+            Box(Modifier.weight(1f).clickable { onPick(it) }
+                .clip(RoundedCornerShape(9.dp))
                 .background(if (on) Ed.chipHigh else Color.Transparent)
-                .clickable { onPick(it) }
                 .padding(vertical = if (big) 9.dp else 6.dp, horizontal = 6.dp),
                 contentAlignment = Alignment.Center) {
                 Text(label(it), color = if (on) Ed.text else Ed.mute, fontSize = if (big) 14.sp else 12.sp,
@@ -93,10 +93,10 @@ fun <T> Seg(items: List<T>, picked: T, label: (T) -> String, modifier: Modifier 
 fun GBtn(label: String, modifier: Modifier = Modifier, enabled: Boolean = true, strong: Boolean = false,
          danger: Boolean = false, pad: Dp = 12.dp, size: Int = 13, onClick: () -> Unit) {
     val shape = RoundedCornerShape(10.dp)
-    Box(modifier.clip(shape)
+    Box(modifier.clickable(enabled = enabled, onClick = onClick)
+        .clip(shape)
         .background(when { strong -> Ed.text; danger -> Ed.warn.copy(alpha = 0.22f); else -> Ed.chip })
         .border(1.dp, if (strong) Color.Transparent else Ed.rule, shape)
-        .clickable(enabled = enabled, onClick = onClick)
         .padding(horizontal = pad, vertical = 8.dp),
         contentAlignment = Alignment.Center) {
         Text(label, color = when {
@@ -121,7 +121,7 @@ fun GMenu(label: String, items: () -> List<Pair<String, () -> Unit>>) {
 /** A small on/off switch with its words. */
 @Composable
 fun GSwitch(label: String, on: Boolean, onFlip: (Boolean) -> Unit) {
-    Row(Modifier.clip(RoundedCornerShape(10.dp)).clickable { onFlip(!on) }.padding(horizontal = 4.dp, vertical = 2.dp),
+    Row(Modifier.clickable { onFlip(!on) }.clip(RoundedCornerShape(10.dp)).padding(horizontal = 4.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Switch(on, onFlip, Modifier.height(24.dp), colors = SwitchDefaults.colors(
             checkedThumbColor = Ed.onAccent, checkedTrackColor = Ed.text,
@@ -138,7 +138,7 @@ fun PaneHead(title: String, action: String? = null, onAction: () -> Unit = {}) {
         Text(title.uppercase(), color = Ed.mute, fontSize = 10.sp, fontWeight = FontWeight.Bold,
             letterSpacing = 1.sp, modifier = Modifier.weight(1f))
         if (action != null) Text(action, color = Ed.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onAction).padding(6.dp))
+            modifier = Modifier.clickable(onClick = onAction).clip(RoundedCornerShape(6.dp)).padding(6.dp))
     }
 }
 

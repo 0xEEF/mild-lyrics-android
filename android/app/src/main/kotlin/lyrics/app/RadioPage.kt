@@ -168,7 +168,7 @@ fun RadioPage(queue: Queue, bottom: Dp) {
                 list.isEmpty() -> item { Quiet(if (tab == "Favourites") "Stations you keep are listed here." else if (tab == "Search") "Search for a station by name." else "No stations.") }
                 else -> items(list.size) { i ->
                     val s = list[i]
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { queue.playRadio(s) }.padding(8.dp),
+                    Row(Modifier.fillMaxWidth().clickable { queue.playRadio(s) }.clip(RoundedCornerShape(10.dp)).padding(8.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Art(s.art, s.art, 96, s.name, Modifier.size(48.dp), radius = 8.dp)
                         TwoLines(s.name, s.sub, Modifier.weight(1f).padding(start = 12.dp))

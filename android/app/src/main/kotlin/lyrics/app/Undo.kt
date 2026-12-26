@@ -17,6 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -58,15 +60,29 @@ fun UndoHost(bottom: Dp, modifier: Modifier = Modifier) {
     AnimatedVisibility(o != null, modifier.padding(bottom = bottom),
                        enter = slideInVertically { it / 2 } + fadeIn(), exit = slideOutVertically { it / 2 } + fadeOut()) {
         val shown = last ?: return@AnimatedVisibility
-        Box(Modifier.padding(horizontal = 14.dp).fillMaxWidth().shadow(10.dp, RoundedCornerShape(12.dp))
-            .clip(RoundedCornerShape(12.dp)).background(Mild.card).border(1.dp, Mild.t(0.10f), RoundedCornerShape(12.dp))) {
+        // On a TV the bar takes the remote when it appears: the removal was
+        // just done, so Undo is the natural next press. It gives the focus
+        // back to nothing when it goes, and the next key lands in the page.
+        val tv = isTv()
+        val undoFocus = remember { FocusRequester() }
+        LaunchedEffect(shown.id, tv) {
+            if (tv) runCatching { undoFocus.requestFocus() }
+        }
+        Box(Modifier.padding(horizontal = 14.dp).fillMaxWidth()) {
+            // The card's shadow and face are siblings, not ancestors, of the
+            // Undo button: a shadow above a clickable in the modifier chain
+            // swallows the focus ring the button draws around itself.
+            Box(Modifier.matchParentSize().shadow(10.dp, RoundedCornerShape(12.dp)))
+            Box(Modifier.matchParentSize().clip(RoundedCornerShape(12.dp))
+                .background(Mild.card).border(1.dp, Mild.t(0.10f), RoundedCornerShape(12.dp)))
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Text(shown.text, color = Mild.t, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 2,
                      overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Text("Undo", color = Mild.PINK, fontSize = 15.sp, fontWeight = FontWeight.Black,
-                     modifier = Modifier.clip(RoundedCornerShape(8.dp))
-                         .clickable { shown.back(); Undo.dismiss(shown) }.padding(horizontal = 12.dp, vertical = 8.dp))
+                     modifier = Modifier.focusRequester(undoFocus)
+                         .clickable { shown.back(); Undo.dismiss(shown) }
+                         .clip(RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 8.dp))
             }
             val bar = Mild.PINK.copy(alpha = 0.8f)
             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).drawBehind {

@@ -351,7 +351,7 @@ fun GameCard(game: LyricGame, pos: () -> Double, playing: Boolean, songKey: Stri
 
 @Composable
 private fun Chip(label: String, onClick: () -> Unit) =
-    Box(Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(9.dp)).background(Color.White.copy(alpha = 0.12f))
-        .clickable(onClick = onClick).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.heightIn(min = 32.dp).clickable(onClick = onClick).background(Color.White.copy(alpha = 0.12f))
+        .background(Color.White.copy(alpha = 0.12f)).clip(RoundedCornerShape(9.dp)).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
         Text(label, color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
     }

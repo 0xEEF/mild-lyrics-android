@@ -98,9 +98,10 @@ private fun FollowButton(following: Boolean, onClick: () -> Unit) =
 
 @Composable
 private fun Pill(text: String, green: Boolean, onClick: () -> Unit) =
-    Box(Modifier.padding(start = 10.dp).heightIn(min = 32.dp).clip(RoundedCornerShape(16.dp))
+    Box(Modifier.padding(start = 10.dp).heightIn(min = 32.dp).clickable(onClick = onClick)
         .background(if (green) Mild.GREEN.copy(alpha = 0.16f) else Mild.t(0.10f))
-        .clickable(onClick = onClick).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+        
+        .background(if (green) Mild.GREEN.copy(alpha = 0.16f) else Mild.t(0.10f)).clip(RoundedCornerShape(16.dp)).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
         Text(text, color = if (green) Mild.GREEN else Mild.t(0.9f),
              fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
     }

@@ -369,8 +369,8 @@ private fun TimingPad(state: EditorState, t: Transport) {
 private fun PadKey(label: String, modifier: Modifier, why: String?, strong: Boolean = false, go: () -> Unit) {
     val haptic = LocalHapticFeedback.current
     val shape = RoundedCornerShape(14.dp)
-    Box(modifier.clip(shape).background(if (strong) Ed.text else Ed.glassDeep).then(Modifier.glass(shape, Color.Transparent))
-        .clickable(enabled = why == null) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); go() }
+    Box(modifier.clickable(enabled = why == null) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); go() }
+        .clip(shape).background(if (strong) Ed.text else Ed.glassDeep).then(Modifier.glass(shape, Color.Transparent))
         .semantics { if (why != null) stateDescription = why },
         contentAlignment = Alignment.Center) {
         Text(label, color = when { why != null -> Ed.faint; strong -> Ed.onAccent; else -> Ed.text },

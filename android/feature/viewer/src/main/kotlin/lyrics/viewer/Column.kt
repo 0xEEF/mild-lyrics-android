@@ -181,6 +181,10 @@ private class ColumnView(
     var heldFocus = -1
     override val held: Int get() = heldFocus
 
+    // The line the remote selected: the wash stands under it while the song
+    // moves on, as the desktop's line:hover::before does under a pointer.
+    var hoverIdx = -1
+
     var says = -1
     override fun focusLine(pos: Double) = says
     override var trackId: String = ""
@@ -416,6 +420,11 @@ fun LyricColumn(
      * text before the edge cuts it.
      */
     sideInset: androidx.compose.ui.unit.Dp = 16.dp,
+    /**
+     * The song time the remote last jumped to: once the column has aimed at
+     * that line, the line wears the hover wash. -1 when nothing was picked.
+     */
+    pickAt: Double = -1.0,
 ) {
     val density = LocalDensity.current.density
     val mode = renderer ?: set.renderer
@@ -643,6 +652,14 @@ fun LyricColumn(
         view.snap = true
         view.heldUntil = 0.0; view.flingAt = 0f; view.holdRef = -1; view.heldFocus = -1
         view.pinnedShift = 0f
+        view.hoverIdx = -1
+    }
+    // A line jump from the remote leaves the wash where the reader stood it --
+    // the desktop's hover -- once the column has aimed at that line.
+    LaunchedEffect(pickAt, view) {
+        if (pickAt < 0) return@LaunchedEffect
+        delay(160)
+        view.hoverIdx = view.focusIdx
     }
     // Waiting on Resume: shown over the lyrics while a hand scroll holds them.
     var waiting by remember(view) { mutableStateOf(false) }
@@ -737,6 +754,9 @@ fun LyricColumn(
     if (waiting && Math.abs(position - lastPos[0]) > 2.0) { view.heldUntil = 0.0; waiting = false }
     lastPos[0] = position
     if (waiting && !set.resumeButton) { view.heldUntil = 0.0; waiting = false }
+    // The wash's own pen, built once: a new Paint per frame is a new
+    // allocation sixty times a second for one rounded rect.
+    val washPaint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
     androidx.compose.foundation.layout.Box(touch) {
     Canvas(modifier = Modifier.matchParentSize().clipToBounds().semantics {
         liveRegion = LiveRegionMode.Polite
@@ -787,6 +807,18 @@ fun LyricColumn(
                 c.save()
                 c.scale(preview, preview, 0f, view.anchor())
             }
+            // The remote-selected line's plate: the desktop's hover wash, a
+            // rounded sheet of light standing off the words on every side.
+            // Drawn before the page so the ink sits over it, not under.
+            val hovRect = if (view.hoverIdx >= 0) flow.lineRects.firstOrNull { it.i == view.hoverIdx } else null
+            if (hovRect != null) {
+                val pin = if (!flow.scrolls) view.pinnedShift else 0f
+                val top = hovRect.top - view.scroll + pin
+                val pad = hovRect.h * 0.35f
+                val rr = 14f * view.density
+                washPaint.color = android.graphics.Color.argb(0x17, 255, 255, 255)
+                c.drawRoundRect(hovRect.lo - rr, top - pad, hovRect.hi + rr, top + hovRect.h + pad, rr, rr, washPaint)
+            }
             if (!flow.scrolls && view.pinnedShift != 0f) {
                 c.save()
                 c.translate(0f, view.pinnedShift)
@@ -818,9 +850,10 @@ fun LyricColumn(
 private fun ResumePill(modifier: Modifier, onClick: () -> Unit) {
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
     androidx.compose.foundation.layout.Box(modifier.padding(bottom = 18.dp).height(40.dp)
-        .clip(shape).background(androidx.compose.ui.graphics.Color(0x33FFFFFF))
+        .clickable(onClick = onClick).background(androidx.compose.ui.graphics.Color(0x33FFFFFF))
         .border(1.dp, androidx.compose.ui.graphics.Color(0x26FFFFFF), shape)
-        .clickable(onClick = onClick).padding(horizontal = 18.dp),
+        .background(androidx.compose.ui.graphics.Color(0x33FFFFFF))
+        .border(1.dp, androidx.compose.ui.graphics.Color(0x26FFFFFF), shape).clip(shape).padding(horizontal = 18.dp),
         contentAlignment = androidx.compose.ui.Alignment.Center) {
         androidx.compose.material3.Text("Resume", color = androidx.compose.ui.graphics.Color.White,
             fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)

@@ -124,8 +124,8 @@ fun AlbumHero(title: String, artist: String, rest: String, onArtist: (() -> Unit
             Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (artist.isNotBlank()) Text(artist, color = if (onArtist != null) colors?.accent ?: Mild.PINK else Mild.t(0.72f),
                     fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false).then(if (onArtist != null) Modifier.clip(RoundedCornerShape(6.dp))
-                        .clickable(onClick = onArtist).semantics { contentDescription = "Open the artist $artist" } else Modifier))
+                    modifier = Modifier.weight(1f, fill = false).then(if (onArtist != null) Modifier.clickable(onClick = onArtist)
+                        .clip(RoundedCornerShape(6.dp)).semantics { contentDescription = "Open the artist $artist" } else Modifier))
                 if (rest.isNotEmpty()) Text((if (artist.isNotBlank()) " · " else "") + rest, color = Mild.t(0.62f), fontSize = 14.5.sp,
                                             fontWeight = FontWeight.Medium, maxLines = 1)
             }
@@ -164,7 +164,7 @@ fun PlayShuffle(onPlay: () -> Unit, onShuffle: () -> Unit, modifier: Modifier = 
 @Composable
 private fun Tinted(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, bg: Color, ink: Color, modifier: Modifier,
                    onClick: () -> Unit) =
-    Row(modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(10.dp)).background(bg).clickable(onClick = onClick),
+    Row(modifier.heightIn(min = 40.dp).clickable(onClick = onClick).background(bg).background(bg).clip(RoundedCornerShape(10.dp)),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
         Glyph(icon, 16.dp, ink, Modifier.padding(end = 7.dp))
         Text(label, color = ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)

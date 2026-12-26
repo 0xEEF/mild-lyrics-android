@@ -107,10 +107,10 @@ fun LineList(state: EditorState, position: Double, onWord: () -> Unit, onLine: (
             ) {
                 // The number (or ↳ for an ad-lib): the line's own handle.
                 Box(Modifier.width(if (voice > 0) 52.dp else 40.dp).padding(start = if (voice > 0) 12.dp else 0.dp)
-                    .clip(RoundedCornerShape(8.dp))
                     .combinedClickable(
                         onClick = { if (state.selected.isNotEmpty()) state.toggleSelect(line, voice) else onLine(line) },
                         onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); state.toggleSelect(line, voice) })
+                    .clip(RoundedCornerShape(8.dp))
                     .padding(vertical = 7.dp),
                     contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -140,10 +140,6 @@ fun LineList(state: EditorState, position: Double, onWord: () -> Unit, onLine: (
                                         else -> Ed.chip
                                     }
                                     Box(Modifier
-                                        .background(fill)
-                                        .then(if (live && !cur) Modifier.drawBehind {
-                                            drawRect(accent, style = Stroke(1.5.dp.toPx()))
-                                        } else Modifier)
                                         .combinedClickable(
                                             onClick = {
                                                 when {
@@ -160,6 +156,10 @@ fun LineList(state: EditorState, position: Double, onWord: () -> Unit, onLine: (
                                                 val p = Pick(line, voice, wi)
                                                 state.picks = if (p in state.picks) state.picks - p else state.picks + p
                                             })
+                                        .background(fill)
+                                        .then(if (live && !cur) Modifier.drawBehind {
+                                            drawRect(accent, style = Stroke(1.5.dp.toPx()))
+                                        } else Modifier)
                                         .heightIn(min = 34.dp)
                                         .padding(horizontal = 8.dp, vertical = 6.dp)
                                         .semantics { contentDescription = s.text + if (s.timed) ", timed" else ", no time yet" },
@@ -175,12 +175,12 @@ fun LineList(state: EditorState, position: Double, onWord: () -> Unit, onLine: (
                             }
                         }
                         // The dashed + after the last word: a word added at the end.
-                        Box(Modifier.size(34.dp).clip(RoundedCornerShape(7.dp))
+                        Box(Modifier.size(34.dp).combinedClickable(onClick = { onAdd(line, voice) })
+                            .clip(RoundedCornerShape(7.dp))
                             .drawBehind {
                                 drawRoundRect(Ed.faint, Offset(1f, 1f), Size(size.width - 2f, size.height - 2f), CornerRadius(7.dp.toPx()),
                                     style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 5f))))
                             }
-                            .combinedClickable(onClick = { onAdd(line, voice) })
                             .semantics { contentDescription = "Add a word to the end of this line" },
                             contentAlignment = Alignment.Center) { Text("+", color = Ed.faint, fontSize = 15.sp) }
                     }

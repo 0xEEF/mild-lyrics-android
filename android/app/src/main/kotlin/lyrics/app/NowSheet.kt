@@ -6,10 +6,13 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -28,6 +31,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -153,19 +164,76 @@ fun NowSheet(
     /** Bumped to scroll the cover view down to the song page. */
     songFocus: Int = 0,
     onSongFocused: () -> Unit = {},
+    /** The song time the remote last jumped a line to: the words wash it. */
+    onLinePick: (Double) -> Unit = {},
 ) {
     val h = hueOf(now.palette)
+    val tv = isTv()
+    // On a TV the words are a place the remote can stand in: up and down move
+    // line by line, left and right by five seconds. Only while the words
+    // themselves hold the focus -- a link inside them (a credit, a name) keeps
+    // its own arrows, and the focus search takes those.
+    val wordsFocus = remember { FocusRequester() }
+    var wordsHeld by remember { mutableStateOf(false) }
+    // Where the remote stands when the sheet opens: on the transport, from
+    // which every control is a press away, with the words one down -- their
+    // own up/down keys still jump lines, giving way at the top so the way
+    // back out is free. Full screen is nothing but words, so it stands in
+    // them; toggling full steps between the two.
+    val controlFocus = remember { FocusRequester() }
+    LaunchedEffect(tv, full) {
+        if (!tv) return@LaunchedEffect
+        runCatching {
+            if (full && mode == NpMode.LYRICS) wordsFocus.requestFocus()
+            else controlFocus.requestFocus()
+        }
+    }
+    fun lineJump(step: Int): Boolean {
+        val starts = page.lines.filter { !it.background }.mapNotNull { it.start }.distinct().sorted()
+        val here = now.clock() - page.shift
+        val to = if (step > 0) starts.firstOrNull { it > here + 0.05 }
+                 else (starts.lastOrNull { it < here - 1.0 }
+                       // At the top (or in the intro, which jumps to line one)
+                       // there is no earlier line: the key gives way, so the
+                       // focus can climb to the controls instead of seeking
+                       // for nothing.
+                       ?: starts.firstOrNull()?.takeIf { first -> first > here })
+        if (to == null) return false
+        act.seek(to + page.shift)
+        onLinePick(to + page.shift)
+        return true
+    }
+    val wordsKeys: Modifier = if (!tv) Modifier else Modifier
+        .onFocusChanged { wordsHeld = it.isFocused }
+        .focusRequester(wordsFocus)
+        .focusable()
+        .onKeyEvent { ev ->
+            if (!wordsHeld || ev.type != KeyEventType.KeyDown) return@onKeyEvent false
+            when (ev.key) {
+                Key.DirectionUp -> lineJump(-1)
+                Key.DirectionDown -> lineJump(1)
+                // Left and right belong to the focus search here: the words
+                // hand over to the controls beside them. Only the scrub bar
+                // moves the song by the keys.
+                else -> false
+            }
+        }
     var pull by remember { mutableFloatStateOf(0f) }
     val density = LocalDensity.current
+        val conf = androidx.compose.ui.platform.LocalConfiguration.current
+        // The split is what a WIDE screen is for; a phone turned on TV mode
+        // stays portrait and keeps the stack, TV and landscape phones split.
+        val landscape = conf.screenWidthDp > conf.screenHeightDp
+        val artMax = (conf.screenHeightDp - 120).coerceAtLeast(120).dp
     Box(Modifier.fillMaxSize().graphicsLayer { translationY = pull.coerceAtLeast(0f) }
         .background(Mild.BASE)) {
         background()
         if (full && mode == NpMode.LYRICS) {
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                Fade(Modifier.fillMaxSize().padding(top = 56.dp)) { lyrics(Modifier.fillMaxSize().padding(horizontal = 12.dp)) }
+                Fade(Modifier.fillMaxSize().padding(top = 56.dp)) { lyrics(Modifier.fillMaxSize().padding(horizontal = 12.dp).then(wordsKeys)) }
                 Box(Modifier.align(Alignment.TopEnd).padding(14.dp)) {
                     RoundIcon(Icons.closeBold, "Leave full screen", glyph = 16.dp, tint = Mild.INK,
-                              bg = Color(16, 16, 21).copy(alpha = 0.45f)) { act.full(false) }
+                              bg = Color(16, 16, 21).copy(alpha = 0.45f), onClick = { act.full(false) })
                 }
             }
             return@Box
@@ -173,9 +241,8 @@ fun NowSheet(
         // A phone on its side: the controls down the left, the words (or
         // the queue, or the song's page) the whole height of the right --
         // stacked, the header and the transport left the lyrics a sliver.
-        val conf = androidx.compose.ui.platform.LocalConfiguration.current
-        val landscape = conf.screenWidthDp > conf.screenHeightDp && conf.screenHeightDp < 600
-        val artMax = (conf.screenHeightDp - 120).coerceAtLeast(120).dp
+        // A TV is on its side too, and reads the same split: the controls
+        // down the left of the wide screen, the song the rest of it.
         val header: @Composable () -> Unit = {
                 Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 12.dp)
                     .pointerInput(Unit) {
@@ -189,7 +256,7 @@ fun NowSheet(
                     // Playing on another device: said here, and a tap lists the devices. Playing here
                     // needs no saying; the foot's devices button is always there.
                     Row(Modifier.weight(1f).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (now.from.startsWith("Playing on ")) Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = act.devices)
+                        if (now.from.startsWith("Playing on ")) Row(Modifier.clickable(onClick = act.devices)
                             .padding(vertical = 6.dp, horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(8.dp).clip(CircleShape).background(if (now.playing) Mild.GREEN else Mild.INK.copy(alpha = 0.35f)))
                             Text(now.from, color = Mild.INK.copy(alpha = 0.75f), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold,
@@ -204,14 +271,14 @@ fun NowSheet(
                             .semantics { contentDescription = "Lyric style" }, contentAlignment = Alignment.Center) {
                             Text("Aa", color = Mild.INK, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                         }
-                        RoundIcon(Icons.expand, "Full screen", glyph = 18.dp, tint = Mild.INK) { act.full(true) }
+                        RoundIcon(Icons.expand, "Full screen", glyph = 18.dp, tint = Mild.INK, onClick = { act.full(true) })
                     }
                     RoundIcon(Icons.mini, "Mini player", glyph = 19.dp, tint = Mild.INK, onClick = act.mini)
                     RoundIcon(Icons.more, "More", glyph = 20.dp, tint = Mild.INK, onClick = act.more)
                 }
-
         }
-        val body: @Composable ColumnScope.(Boolean) -> Unit = { showTitle ->
+
+        val body: @Composable ColumnScope.(Boolean, Boolean) -> Unit = { showTitle, sideCover ->
                 when (mode) {
                     NpMode.COVER -> {
                         // The cover, and the song's own page under it: scrolled
@@ -228,14 +295,21 @@ fun NowSheet(
                             Fade(Modifier.fillMaxSize(), top = scroll.value > 0) { Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
                                 val shrink by animateFloatAsState(if (now.playing || !now.has) 1f else 0.88f,
                                     spring(dampingRatio = 0.55f, stiffness = 300f), label = "cover")
-                                Box(Modifier.padding(start = 28.dp, end = 28.dp, top = 16.dp).then(
-                                        if (showTitle) Modifier.fillMaxWidth() else Modifier.align(Alignment.CenterHorizontally).widthIn(max = artMax))
+                                if (!sideCover) Box(Modifier.padding(start = 28.dp, end = 28.dp, top = 16.dp).then(
+                                        if (showTitle) Modifier.fillMaxWidth() else Modifier.align(Alignment.CenterHorizontally).widthIn(max = (conf.screenHeightDp - 120).coerceAtLeast(120).dp))
                                     .aspectRatio(1f)
                                     .graphicsLayer { scaleX = shrink; scaleY = shrink }
                                     .shadow(30.dp, RoundedCornerShape(12.dp), ambientColor = Color.Black, spotColor = Color.Black)
-                                    .pointerInput(Unit) { detectTapGestures(onDoubleTap = { act.toggle() }, onTap = { onMode(NpMode.LYRICS) }) }) {
+                                    .pointerInput(Unit) { detectTapGestures(onDoubleTap = { act.toggle() }, onTap = { onMode(NpMode.LYRICS) }) }
+                                    .then(if (tv) Modifier.tvFocusable { ev ->
+                                        when (ev.key) {
+                                            Key.DirectionCenter, Key.Enter -> { onMode(NpMode.LYRICS); true }
+                                            Key.Spacebar -> { act.toggle(); true }
+                                            else -> false
+                                        }
+                                    } else Modifier)) {
                                     BitmapArt(now.cover, now.album.ifBlank { now.title }, Modifier.fillMaxSize(), radius = 12.dp, hue = h)
-                                    motion?.invoke(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)))
+                                    motion?.invoke(Modifier.fillMaxSize().clickable(onClick = page.onArtist))
                                 }
                                 Row(Modifier.padding(start = 28.dp, end = 28.dp, top = 28.dp, bottom = 6.dp)
                                     .onGloballyPositioned { titleY = it.positionInParent().y.toInt() },
@@ -271,7 +345,7 @@ fun NowSheet(
                             if (now.has) Heart(now.liked, h, 20.dp, act.like)
                         }
                         if (mode == NpMode.LYRICS)
-                            Fade(Modifier.weight(1f).fillMaxWidth()) { lyrics(Modifier.fillMaxSize().padding(horizontal = 12.dp)) }
+                            Fade(Modifier.weight(1f).fillMaxWidth()) { lyrics(Modifier.fillMaxSize().padding(horizontal = 12.dp).then(wordsKeys)) }
                         else Box(Modifier.weight(1f).fillMaxWidth()) { QueuePane(queue, set, now) }
                     }
                 }
@@ -280,25 +354,34 @@ fun NowSheet(
         if (landscape) Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = 4.dp)) {
             Column(Modifier.fillMaxHeight().fillMaxWidth(0.42f)) {
                 header()
-                if (mode != NpMode.COVER) Row(Modifier.padding(start = 24.dp, end = 24.dp, top = 2.dp).clickable { onMode(NpMode.COVER) },
-                        verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(48.dp)) {
-                        BitmapArt(now.cover, now.album, Modifier.fillMaxSize(), radius = 6.dp, hue = h)
-                        motion?.invoke(Modifier.fillMaxSize().clip(RoundedCornerShape(6.dp)))
+                // The cover at a size the column can carry, in every mode: this
+                // side of the split is the art side, with the transport under
+                // it and the song's own page beside it. Without the art the
+                // column is a hole between the header and the transport.
+                Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Center) {
+                    Box(Modifier.align(Alignment.CenterHorizontally).widthIn(max = 260.dp).aspectRatio(1f)
+                        .clickable(enabled = now.album.isNotBlank(), onClick = page.onAlbum)
+                        .clickable { onMode(if (mode == NpMode.COVER) NpMode.LYRICS else NpMode.COVER) }) {
+                        BitmapArt(now.cover, now.album, Modifier.fillMaxSize(), radius = 10.dp, hue = h)
+                        motion?.invoke(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)))
                     }
-                    TwoLines(now.title, now.artist, Modifier.weight(1f).padding(start = 12.dp), Mild.INK,
-                             Mild.INK.copy(alpha = 0.62f), 16.sp, 13.5.sp)
-                    if (now.has) Heart(now.liked, h, 20.dp, act.like)
+                    if (mode != NpMode.COVER) Row(Modifier.padding(start = 24.dp, end = 24.dp, top = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                        TwoLines(now.title, now.artist, Modifier.weight(1f), Mild.INK,
+                                 Mild.INK.copy(alpha = 0.62f), 16.sp, 13.5.sp)
+                        if (now.has) Heart(now.liked, h, 20.dp, act.like)
+                    }
                 }
-                Spacer(Modifier.weight(1f))
-                Transport(now, act, h, queue, mode, onMode, compact = true)
+                Transport(now, act, h, queue, mode, onMode, compact = true, playFocus = controlFocus)
             }
-            Column(Modifier.weight(1f).fillMaxHeight()) { body(false) }
+            // In COVER mode the art is already on the art side of the split:
+            // the column beside it carries the title and the song's page.
+            Column(Modifier.weight(1f).fillMaxHeight()) { body(false, mode == NpMode.COVER) }
         } else Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = 8.dp)) {
             // The header: down to close, who is being followed, and in lyrics mode the style and full screen.
             header()
-            body(true)
-            Transport(now, act, h, queue, mode, onMode)
+            body(true, false)
+            Transport(now, act, h, queue, mode, onMode, playFocus = controlFocus)
         }
     }
 }
@@ -323,8 +406,10 @@ private fun Heart(on: Boolean, hue: Float, size: Dp, toggle: () -> Unit) =
 @UnstableApi
 @Composable
 private fun Transport(now: NowInfo, act: NowActions, h: Float, queue: Queue, mode: NpMode,
-                      onMode: (NpMode) -> Unit, compact: Boolean = false) {
+                      onMode: (NpMode) -> Unit, compact: Boolean = false,
+                      playFocus: FocusRequester? = null) {
     var scrub by remember { mutableStateOf<Float?>(null) }
+    val tv = isTv()
     val len = now.length.coerceAtLeast(0.0)
     val position = now.clock()
     val frac = scrub ?: if (len > 0) (position / len).toFloat().coerceIn(0f, 1f) else 0f
@@ -344,6 +429,15 @@ private fun Transport(now: NowInfo, act: NowActions, h: Float, queue: Queue, mod
                     onDragCancel = { scrub = null },
                 ) { change, _ -> scrub = (change.position.x / widthPx).coerceIn(0f, 1f) }
             }
+            // The scrub bar under the remote: five seconds a press, the ring
+            // saying it is the one being moved.
+            .then(if (tv) Modifier.tvFocusable { ev ->
+                when (ev.key) {
+                    Key.DirectionRight -> { act.seek(now.clock() + 5); true }
+                    Key.DirectionLeft -> { act.seek((now.clock() - 5).coerceAtLeast(0.0)); true }
+                    else -> false
+                }
+            } else Modifier)
             .semantics { contentDescription = "Position in the song" }) {
             val wave = rememberSeekWave(now.waveOf)
             if (wave != null) {
@@ -385,7 +479,8 @@ private fun Transport(now: NowInfo, act: NowActions, h: Float, queue: Queue, mod
             Cell(1.2f) { RoundIcon(Icons.backward, "Previous", size = 64.dp * k, glyph = 40.dp * k, tint = Mild.INK, onClick = act.previous) }
             Cell(1.2f) {
                 RoundIcon(if (now.playing) Icons.pauseFill else Icons.playFill, if (now.playing) "Pause" else "Play",
-                          size = 72.dp * k, glyph = 48.dp * k, tint = Mild.INK, onClick = act.toggle)
+                          size = 72.dp * k, glyph = 48.dp * k, tint = Mild.INK, onClick = act.toggle,
+                          modifier = playFocus?.let { Modifier.focusRequester(it) } ?: Modifier)
             }
             Cell(1.2f) { RoundIcon(Icons.forward, "Next", size = 64.dp * k, glyph = 40.dp * k, tint = Mild.INK, onClick = act.next) }
             Cell(1f) {
@@ -412,7 +507,8 @@ private fun Transport(now: NowInfo, act: NowActions, h: Float, queue: Queue, mod
 private fun FootButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, on: Boolean, onClick: () -> Unit) {
     val bg by androidx.compose.animation.animateColorAsState(if (on) Mild.INK.copy(alpha = 0.16f) else Color.Transparent, label = "foot")
     val tint by androidx.compose.animation.animateColorAsState(if (on) Mild.INK else Mild.INK.copy(alpha = 0.62f), label = "footTint")
-    Box(Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(bg).clickable(onClick = onClick)
+    Box(Modifier.size(44.dp).clickable(onClick = onClick)
+        .clip(RoundedCornerShape(10.dp)).background(bg)
         .semantics { contentDescription = label; stateDescription = if (on) "Open" else "" },
         contentAlignment = Alignment.Center) { Glyph(icon, 22.dp, tint) }
 }
@@ -474,6 +570,7 @@ private fun SongPageBody(now: NowInfo, page: SongPage, h: Float, openLyrics: () 
     Spacer(Modifier.height(96.dp))
 }
 
+/** The lyrics, fading out at the top and the foot as the design masks them. */
 @Composable
 private fun RowScope.Cell(w: Float, content: @Composable () -> Unit) =
     Box(Modifier.weight(w), contentAlignment = Alignment.Center) { content() }
@@ -495,6 +592,7 @@ private fun QueuePane(queue: Queue, set: Settings, now: NowInfo) {
         host.playing()?.let { p -> RemoteQueue(host, p); return }
     }
     @Suppress("UNUSED_EXPRESSION") queue.version
+    val tv = isTv()
     val rows = queue.upNext
     val mine = rows.withIndex().filter { !queue.isAuto(it.value.id) }
     val auto = rows.withIndex().filter { queue.isAuto(it.value.id) }
@@ -519,7 +617,20 @@ private fun QueuePane(queue: Queue, set: Settings, now: NowInfo) {
                     Art(t.uri, queue.artOf(t), 96, t.album, Modifier.size(44.dp), radius = 6.dp)
                     TwoLines(t.title, t.artist, Modifier.weight(1f).padding(start = 12.dp), Mild.INK, Mild.INK.copy(alpha = 0.55f))
                 }
-                Box(handle.size(48.dp, 64.dp).semantics { contentDescription = "Drag ${t.title}" },
+                // A remote has no finger to drag with: up and down move the
+                // song one place, and the ring says which one is held.
+                Box(handle.size(48.dp, 64.dp)
+                    .then(if (tv) Modifier.tvFocusable { ev ->
+                        val idx = mine.indexOfFirst { it.index == at }
+                        when (ev.key) {
+                            Key.DirectionUp -> if (idx > 0) { queue.moveUpNext(mine[idx].index, mine[idx - 1].index); true } else false
+                            Key.DirectionDown -> if (idx in 0 until mine.size - 1) {
+                                queue.moveUpNext(mine[idx].index, mine[idx + 1].index); true
+                            } else false
+                            else -> false
+                        }
+                    } else Modifier)
+                    .semantics { contentDescription = "Drag ${t.title}" },
                     contentAlignment = Alignment.Center) { Glyph(Icons.grip, 18.dp, Mild.INK.copy(alpha = 0.45f)) }
             }
         }
@@ -532,8 +643,8 @@ private fun QueuePane(queue: Queue, set: Settings, now: NowInfo) {
                                      else "When the queue runs out, playing stops.",
                 color = Mild.INK.copy(alpha = 0.5f), fontSize = 13.5.sp, modifier = Modifier.padding(horizontal = 4.dp))
             for ((at, t) in auto) {
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                    .combinedClickable(onClick = { queue.skipTo(at) }, onLongClick = { SongMenu.open = t.ref(queue.artOf(t)) }).padding(8.dp),
+                Row(Modifier.fillMaxWidth().combinedClickable(onClick = { queue.skipTo(at) }, onLongClick = { SongMenu.open = t.ref(queue.artOf(t)) })
+                    .clip(RoundedCornerShape(8.dp)).padding(8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Art(t.uri, queue.artOf(t), 96, t.album, Modifier.size(44.dp), radius = 6.dp)
                     TwoLines(t.title, t.artist, Modifier.weight(1f).padding(start = 12.dp), Mild.INK, Mild.INK.copy(alpha = 0.55f))
@@ -545,7 +656,7 @@ private fun QueuePane(queue: Queue, set: Settings, now: NowInfo) {
         if (earlier.isNotEmpty()) {
             ShelfTitle("Earlier queues", Modifier.padding(start = 4.dp, top = 22.dp, bottom = 8.dp), Mild.INK)
             for (e in earlier) {
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { queue.restore(e) }.padding(8.dp),
+                Row(Modifier.fillMaxWidth().clickable { queue.restore(e) }.clip(RoundedCornerShape(8.dp)).padding(8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Glyph(Icons.queue, 20.dp, Mild.INK.copy(alpha = 0.7f), Modifier.padding(end = 14.dp))
                     TwoLines(e.title.ifEmpty { "A queue" }, "${e.ids.size} songs \u00b7 " +
@@ -572,8 +683,9 @@ private fun RemoteQueue(host: ConnectHost, p: lyrics.connect.Playing) {
         Text("On ${p.device}", color = Mild.INK.copy(alpha = 0.55f), fontSize = 13.5.sp,
              modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp))
         for ((at, r) in p.queue.withIndex()) {
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                .clickable { host.session.command("jump", at.toDouble(), p.queueKey) }.padding(8.dp),
+            Row(Modifier.fillMaxWidth()
+                .clickable { host.session.command("jump", at.toDouble(), p.queueKey) }
+                .clip(RoundedCornerShape(8.dp)).padding(8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Art(r.art.ifEmpty { null }, r.art.ifEmpty { null }, 96, r.album, Modifier.size(44.dp), radius = 6.dp)
                 TwoLines(r.title, r.artist, Modifier.weight(1f).padding(start = 12.dp), Mild.INK, Mild.INK.copy(alpha = 0.55f))
@@ -588,15 +700,17 @@ private fun RemoteQueue(host: ConnectHost, p: lyrics.connect.Playing) {
  * on screen as the finger does; [onMove] is told once, when it lets go -- so a
  * player that takes a moment to reorder never sees a half-finished drag.
  *
- * Rows are given by an opaque Int each; [row] receives that and the modifier
+ * Rows are given by an opaque value each -- an id, not a position, so a row
+ * that moves (by drag or by a remote's keys) keeps its identity, and with it
+ * the focus the remote may be holding. [row] receives that and the modifier
  * to put on its handle.
  */
 @Composable
-fun Reorderable(items: List<Int>, rowHeight: Dp, dragBg: Color, onMove: (Int, Int) -> Unit,
-                row: @Composable (Int, Modifier) -> Unit) {
+fun <K> Reorderable(items: List<K>, rowHeight: Dp, dragBg: Color, onMove: (Int, Int) -> Unit,
+                    row: @Composable (K, Modifier) -> Unit) {
     val rowPx = with(LocalDensity.current) { rowHeight.toPx() }
     var order by remember(items) { mutableStateOf(items) }
-    var held by remember { mutableStateOf<Int?>(null) }      // the item being dragged
+    var held by remember { mutableStateOf<K?>(null) }      // the item being dragged
     var start by remember { mutableIntStateOf(-1) }
     var dy by remember { mutableFloatStateOf(0f) }
     Column {

@@ -65,6 +65,9 @@ fun LibraryTab(queue: Queue, kinds: Kinds, likes: Likes, nav: Nav, canRead: Bool
     @Suppress("UNUSED_EXPRESSION") queue.scanned
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val tracks = queue.tracks
+    // A TV's grid keeps its tiles a size that reads from the sofa: about
+    // seven across 1920 rather than the phone's ten-plus.
+    val gridCell = if (isTv()) 240.dp else 160.dp
     when (val page = nav.lib.lastOrNull()) {
         null -> {}
         else -> { LibPageView(queue, kinds, likes, nav, page, tracks, bottom); return }
@@ -147,7 +150,7 @@ fun LibraryTab(queue: Queue, kinds: Kinds, likes: Likes, nav: Nav, canRead: Bool
                 }
                 if (all.isEmpty()) Note("Albums on this phone show here.")
                 else if (albums.isEmpty()) Note("No albums match.")
-                else FadingGrid(GridCells.Adaptive(160.dp), Modifier.fillMaxSize(),
+                else FadingGrid(GridCells.Adaptive(gridCell), Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 18.dp, bottom = bottom),
                     horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     items(albums, key = { it.id }) { a ->
@@ -335,7 +338,7 @@ private fun LibPageView(queue: Queue, kinds: Kinds, likes: Likes, nav: Nav, page
     if (page is LibPage.OnlineAlbum) { OnlineAlbumPage(page, kinds, nav, bottom); return }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(start = 12.dp, top = 8.dp)) {
-            Row(Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(9.dp)).clickable { nav.back() }.padding(start = 8.dp, end = 12.dp),
+            Row(Modifier.heightIn(min = 36.dp).clickable { nav.back() }.clip(RoundedCornerShape(9.dp)).padding(start = 8.dp, end = 12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Glyph(Icons.chevronLeft, 18.dp, Mild.t)
                 Text(if (nav.lib.size > 1) "Back" else "Library", color = Mild.t, fontSize = 15.sp, fontWeight = FontWeight.Bold,
@@ -508,8 +511,9 @@ private fun LocalArtistPage(page: LibPage.Artist, queue: Queue, kinds: Kinds, li
             }
             if (songs.size > top.size) item {
                 Text("See all ${songs.size} songs", color = Mild.t(0.75f), fontSize = 14.5.sp, fontWeight = FontWeight.Bold,
-                     modifier = Modifier.padding(start = 14.dp, top = 2.dp).clip(RoundedCornerShape(8.dp))
-                         .clickable { nav.open(LibPage.ArtistSongs(name)) }.padding(horizontal = 8.dp, vertical = 10.dp))
+                     modifier = Modifier.padding(start = 14.dp, top = 2.dp)
+                         .clickable { nav.open(LibPage.ArtistSongs(name)) }
+                         .clip(RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 10.dp))
             }
         }
         fun albumLine(a: lyrics.player.Album) = listOfNotNull(a.year.takeIf { it > 0 }?.toString(),
@@ -627,8 +631,11 @@ private fun SpotifyPage(page: LibPage.Spotify, kinds: Kinds, nav: Nav, bottom: D
 /** A big round picture over an artist's or a person's name. */
 @Composable
 private fun PageHead(art: String, title: String, sub: String, round: Boolean) {
+    // On a TV the picture is capped at about 46% of the screen's height, so
+    // the name and the songs under it stay on the same screen as it.
+    val artW = if (isTv()) 0.26f else 0.62f
     Column(Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 6.dp)) {
-        if (art.isNotEmpty()) Art(art, art, 640, title, Modifier.fillMaxWidth(0.62f).aspectRatio(1f).padding(bottom = 14.dp),
+        if (art.isNotEmpty()) Art(art, art, 640, title, Modifier.fillMaxWidth(artW).aspectRatio(1f).padding(bottom = 14.dp),
                                   radius = 12.dp, round = round)
         Text(title, color = Mild.t, fontSize = 26.sp, fontWeight = FontWeight.Black, lineHeight = 32.sp)
         if (sub.isNotEmpty()) Text(sub, color = Mild.t(0.62f), fontSize = 14.5.sp, fontWeight = FontWeight.Medium, maxLines = 2)
@@ -867,7 +874,7 @@ private fun PersonPage(page: LibPage.Person, kinds: Kinds, nav: Nav, bottom: Dp)
             p == null -> item { Note(if (late) "MusicBrainz doesn't know ${page.name}, or didn't answer." else "Asking MusicBrainz…") }
             p.songs.isEmpty() -> item { Note("No songs written by ${p.name} are listed.") }
             else -> itemsIndexed(p.songs, key = { i, w -> "w$i${w.title}" }) { i, w ->
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { nav.playSpotify(songs, i) }.padding(8.dp),
+                Row(Modifier.fillMaxWidth().clickable { nav.playSpotify(songs, i) }.clip(RoundedCornerShape(8.dp)).padding(8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Art(null, null, 96, w.title, Modifier.size(44.dp), radius = 6.dp)
                     TwoLines(w.title, if (w.with.isEmpty()) "Written alone" else "With " + w.with.take(3).joinToString(", "),

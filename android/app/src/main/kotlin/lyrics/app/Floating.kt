@@ -366,7 +366,7 @@ private fun Mini(ctx: Context, set: Settings, onDrag: (Float, Float) -> Unit, on
         .padding(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             val bmp = cover.bitmap
-            Box(Modifier.size(52.dp).clip(RoundedCornerShape(8.dp)).background(Color(0x22FFFFFF)).clickable(onClick = onOpen)) {
+            Box(Modifier.size(52.dp).clickable(onClick = onOpen).background(Color(0x22FFFFFF)).background(Color(0x22FFFFFF)).clip(RoundedCornerShape(8.dp))) {
                 if (bmp != null) Image(bmp.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
@@ -430,7 +430,7 @@ private fun Mini(ctx: Context, set: Settings, onDrag: (Float, Float) -> Unit, on
 
 @Composable
 private fun Glyph(icon: ImageVector, said: String, onClick: () -> Unit) {
-    Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).background(Color(0x1AFFFFFF)).clickable(onClick = onClick),
+    Box(Modifier.size(32.dp).clickable(onClick = onClick).background(Color(0x1AFFFFFF)).background(Color(0x1AFFFFFF)).clip(RoundedCornerShape(16.dp)),
         contentAlignment = Alignment.Center) {
         Icon(icon, said, tint = Color.White, modifier = Modifier.size(15.dp))
     }

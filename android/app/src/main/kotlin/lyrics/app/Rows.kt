@@ -108,9 +108,9 @@ fun SongRow(queue: Queue, t: Track, kinds: Kinds?, likes: Likes?, onPlay: () -> 
     val nowId = queue.playing?.id
     val label = tag ?: kinds?.let { kindOf(it, t) }.orEmpty()
     Box {
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-            .combinedClickable(onClick = onPlay, onLongClick = { SongMenu.open = t.ref(queue.artOf(t)) },
+        Row(Modifier.fillMaxWidth().combinedClickable(onClick = onPlay, onLongClick = { SongMenu.open = t.ref(queue.artOf(t)) },
                                onLongClickLabel = "More for ${t.title}")
+            .clip(RoundedCornerShape(8.dp))
             .padding(start = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (lead != null) Text(lead, color = ink.copy(alpha = 0.55f), fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold,
                                    modifier = Modifier.width(30.dp))
@@ -158,7 +158,7 @@ fun Tile(queue: Queue, t: Track?, album: String, title: String, sub: String, why
          modifier: Modifier, onClick: () -> Unit) {
     // Room under the last line: the rounded clip otherwise cut into the
     // reason line's descenders ("Same artist", "… · not played yet").
-    Column(modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick).padding(bottom = 6.dp)) {
+    Column(modifier.clickable(onClick = onClick).clip(RoundedCornerShape(10.dp)).padding(bottom = 6.dp)) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
             if (t == null && artUrl.isNotEmpty()) Art(artUrl, artUrl, 320, album, Modifier.fillMaxSize(), radius = 8.dp)
             else Art(t?.uri, t?.let { queue.artOf(it) }, 320, album,
@@ -210,8 +210,8 @@ fun SpRow(t: SpTrack, kinds: Kinds?, lead: String? = null, onPlay: () -> Unit) {
         // Only what IS here: "No lyrics" on a chart song would claim the sources have none.
         if (q == "syllable" || q == "line") Kinds.label(q) else ""
     }.orEmpty()
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-        .combinedClickable(onClick = onPlay, onLongClick = { SongMenu.open = t.ref() }, onLongClickLabel = "More for ${t.title}")
+    Row(Modifier.fillMaxWidth().combinedClickable(onClick = onPlay, onLongClick = { SongMenu.open = t.ref() }, onLongClickLabel = "More for ${t.title}")
+        .clip(RoundedCornerShape(8.dp))
         .padding(start = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (lead != null) Text(lead, color = Mild.t(0.55f), fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold,
@@ -226,7 +226,7 @@ fun SpRow(t: SpTrack, kinds: Kinds?, lead: String? = null, onPlay: () -> Unit) {
 /** The ⋯ at a song row's end: the song's actions. */
 @Composable
 fun MoreButton(ink: Color, title: String, onClick: () -> Unit) =
-    Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable(onClick = onClick)
+    Box(Modifier.size(40.dp).clickable(onClick = onClick).clip(RoundedCornerShape(20.dp))
         .semantics { contentDescription = "More for $title" }, contentAlignment = Alignment.Center) {
         Glyph(Icons.more, 18.dp, ink.copy(alpha = 0.55f))
     }

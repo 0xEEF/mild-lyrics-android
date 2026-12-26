@@ -16,7 +16,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.key
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -166,7 +169,11 @@ fun SettingsTab(set: Settings, nav: Nav, queue: Queue, offsets: Offsets, kinds: 
         }
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = bottom)) {
+    // On a TV the page is capped at a readable measure and held centred,
+    // rather than stretched edge to edge.
+    Box(Modifier.fillMaxWidth()) {
+        Column(Modifier.align(Alignment.TopCenter).widthIn(max = if (isTv()) 780.dp else Dp.Infinity)
+            .fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = bottom)) {
         PageTitle("Settings")
         Column(Modifier.padding(horizontal = 16.dp)) {
             Field(query, { query = it }, placeholder = "Search settings",
@@ -213,6 +220,9 @@ fun SettingsTab(set: Settings, nav: Nav, queue: Queue, offsets: Offsets, kinds: 
                 }
                 Line("Wallpaper colours for menus") {
                     MildSwitch(set.dynamicColor, "Wallpaper colours") { set.dynamicColor = it; changed() }
+                }
+                Line("TV mode on this device", "Side rail, focus ring and remote keys, even on a portrait screen") {
+                    MildSwitch(set.tvMode, "TV mode") { set.tvMode = it; changed() }
                 }
             }
 
@@ -422,6 +432,7 @@ fun SettingsTab(set: Settings, nav: Nav, queue: Queue, offsets: Offsets, kinds: 
                                      modifier = Modifier.padding(top = 14.dp, start = 4.dp))
             Spacer(Modifier.height(24.dp))
         }
+        }
     }
 }
 
@@ -477,8 +488,9 @@ private fun knobSections(set: Settings): List<Pair<String, List<Knob>>> {
 private fun KnobRow(set: Settings, k: Knob, changed: () -> Unit) {
     val reset: (@Composable () -> Unit)? = if (k.key.isNotEmpty() && k !is Knob.Words && set.isSet(k.key)) {
         { Text("Reset", color = Mild.t(0.62f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-               modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(6.dp))
-                   .clickable(onClickLabel = "Reset ${k.label}") { set.reset(k.key); changed() }.padding(4.dp)) }
+               modifier = Modifier.padding(start = 8.dp)
+                   .clickable(onClickLabel = "Reset ${k.label}") { set.reset(k.key); changed() }
+                   .clip(RoundedCornerShape(6.dp)).padding(4.dp)) }
     } else null
     // Names say what a setting does; its note is still searched, but shown
     // only where it holds something a name cannot (how to get a token).
@@ -704,7 +716,7 @@ private fun Line(title: String, sub: String = "", rule: Boolean = false, value: 
 @Composable
 fun BackTo(label: String, onBack: () -> Unit) {
     Row(Modifier.padding(start = 12.dp, top = 8.dp)) {
-        Row(Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(9.dp)).clickable(onClick = onBack).padding(start = 8.dp, end = 12.dp),
+        Row(Modifier.heightIn(min = 36.dp).clickable(onClick = onBack).clip(RoundedCornerShape(9.dp)).padding(start = 8.dp, end = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Glyph(Icons.chevronLeft, 18.dp, Mild.t)
             Text(label, color = Mild.t, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp))

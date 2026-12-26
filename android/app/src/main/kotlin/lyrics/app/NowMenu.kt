@@ -122,7 +122,7 @@ fun NowMenuSheet(m: NowMenu, onClose: () -> Unit) {
                                                 modifier = Modifier.padding(vertical = 8.dp))
                     for ((pkg, label, playing) in players) {
                         val mine = pkg == m.current
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { m.onPin(pkg); picking = false }
+                        Row(Modifier.fillMaxWidth().clickable { m.onPin(pkg); picking = false }.clip(RoundedCornerShape(8.dp))
                             .padding(vertical = 9.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(label + if (playing) "" else " · paused", color = Mild.t(if (mine) 1f else 0.7f), fontSize = 14.sp,
                                  fontWeight = if (mine) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.weight(1f),
@@ -132,7 +132,7 @@ fun NowMenuSheet(m: NowMenu, onClose: () -> Unit) {
                     }
                     if (m.pinned) Text("Follow whichever is playing", color = Mild.t(0.8f), fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { m.onPin(""); picking = false }
+                        modifier = Modifier.fillMaxWidth().clickable { m.onPin(""); picking = false }.clip(RoundedCornerShape(8.dp))
                             .padding(vertical = 9.dp, horizontal = 4.dp))
                 }
             }

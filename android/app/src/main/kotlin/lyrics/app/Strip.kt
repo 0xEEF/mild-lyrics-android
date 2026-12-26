@@ -576,7 +576,7 @@ object Strip {
 
     @Composable
     private fun Pill(text: String, onClick: () -> Unit) {
-        Box(Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0x33FFFFFF)).clickable(onClick = onClick)
+        Box(Modifier.clickable(onClick = onClick).background(Color(0x33FFFFFF)).background(Color(0x33FFFFFF)).clip(RoundedCornerShape(12.dp))
             .padding(horizontal = 10.dp, vertical = 6.dp)) {
             Text(text, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }

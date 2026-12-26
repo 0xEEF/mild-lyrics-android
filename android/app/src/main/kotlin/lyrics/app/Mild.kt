@@ -2,6 +2,7 @@ package lyrics.app
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,17 +13,22 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.key.key
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.geometry.Offset
@@ -40,6 +46,7 @@ import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -286,9 +293,14 @@ fun Glyph(icon: ImageVector, size: Dp, tint: Color, modifier: Modifier = Modifie
 
 /** The page's big title: 26 / 900. */
 @Composable
-fun PageTitle(text: String, modifier: Modifier = Modifier) =
+fun PageTitle(text: String, modifier: Modifier = Modifier) {
+    // On a TV the sidebar's lit icon already says which page is open, so the
+    // headline goes: the content starts at the top of the page instead. The
+    // title stays on phones, where there is no sidebar saying it.
+    if (isTv()) return
     Text(text, color = Mild.t, fontSize = 26.sp, fontWeight = FontWeight.Black, lineHeight = 34.sp,
          modifier = modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp))
+}
 
 /** A shelf's title: 22 / 900. */
 @Composable
@@ -315,9 +327,10 @@ fun PanelRule() = Box(Modifier.padding(horizontal = 14.dp).fillMaxWidth().height
 fun MildSwitch(on: Boolean, label: String, dark: Boolean = false, onChange: (Boolean) -> Unit) {
     val ink = if (dark) Mild.INK else Mild.t
     val x by animateDpAsState(if (on) 20.dp else 2.dp, label = "knob")
-    Box(Modifier.size(42.dp, 24.dp).clip(RoundedCornerShape(12.dp))
-        .background(if (on) ink else ink.copy(alpha = 0.18f))
+    Box(Modifier.size(42.dp, 24.dp)
         .clickable { onChange(!on) }
+        .clip(RoundedCornerShape(12.dp))
+        .background(if (on) ink else ink.copy(alpha = 0.18f))
         .semantics { role = Role.Switch; contentDescription = label; stateDescription = if (on) "On" else "Off" }) {
         Box(Modifier.offset(x = x, y = 2.dp).size(20.dp).clip(CircleShape)
             .background(if (on) (if (dark) Color(22, 22, 27) else Mild.knob) else ink.copy(alpha = 0.75f)))
@@ -332,10 +345,12 @@ fun <T> Seg(options: List<Pair<T, String>>, chosen: T, modifier: Modifier = Modi
         for ((v, label) in options) {
             val on = v == chosen
             Box(Modifier.then(if (fill) Modifier.weight(label.length + 4f) else Modifier)
-                .heightIn(min = 28.dp).widthIn(min = minWidth).clip(RoundedCornerShape(7.dp))
+                .heightIn(min = 28.dp).widthIn(min = minWidth)
+                .clickable { onPick(v) }
+                .clip(RoundedCornerShape(7.dp))
                 .background(if (on) Mild.t else Color.Transparent)
-                .clickable { onPick(v) }.padding(horizontal = padX)
-                .semantics { role = Role.Tab; stateDescription = if (on) "Selected" else "" },
+                .padding(horizontal = padX)
+                .semantics { role = Role.Tab; selected = on },
                 contentAlignment = Alignment.Center) {
                 // Two lines rather than clipped, when a large font or a narrow
                 // screen leaves the option less room than its name.
@@ -363,9 +378,10 @@ fun Badge(text: String, dark: Boolean = false, modifier: Modifier = Modifier) {
 fun SmallButton(text: String, primary: Boolean = false, enabled: Boolean = true, icon: ImageVector? = null,
                 modifier: Modifier = Modifier, onClick: () -> Unit) {
     val ink = (if (primary) Mild.on else Mild.t).copy(alpha = if (enabled) 1f else 0.45f)
-    Row(modifier.heightIn(min = 34.dp).clip(RoundedCornerShape(9.dp))
+    Row(modifier.heightIn(min = 34.dp).clickable(enabled = enabled, onClick = onClick)
+        .clip(RoundedCornerShape(9.dp))
         .background(if (primary) Mild.t else Mild.t(0.10f))
-        .clickable(enabled = enabled, onClick = onClick).padding(start = if (icon != null) 12.dp else 14.dp, end = 14.dp)
+        .padding(start = if (icon != null) 12.dp else 14.dp, end = 14.dp)
         .semantics { role = Role.Button },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
         if (icon != null) Glyph(icon, 16.dp, ink, Modifier.padding(end = 7.dp))
@@ -376,10 +392,11 @@ fun SmallButton(text: String, primary: Boolean = false, enabled: Boolean = true,
 /** A 40-high text button, for the onboarding's foot and the empty states. */
 @Composable
 fun BigButton(text: String, primary: Boolean = false, ink: Color = Mild.t, onInk: Color = Mild.on,
-              onClick: () -> Unit) {
-    Box(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(9.dp))
+              modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(modifier.heightIn(min = 40.dp).clickable(onClick = onClick)
         .background(if (primary) ink else Color.Transparent)
-        .clickable(onClick = onClick).padding(horizontal = if (primary) 16.dp else 14.dp)
+        
+        .background(if (primary) ink else Color.Transparent).clip(RoundedCornerShape(9.dp)).padding(horizontal = if (primary) 16.dp else 14.dp)
         .semantics { role = Role.Button }, contentAlignment = Alignment.Center) {
         Text(text, color = if (primary) onInk else ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
     }
@@ -388,9 +405,16 @@ fun BigButton(text: String, primary: Boolean = false, ink: Color = Mild.t, onInk
 /** A round icon button, 40 by default. */
 @Composable
 fun RoundIcon(icon: ImageVector, label: String, size: Dp = 40.dp, glyph: Dp = 20.dp, tint: Color = Mild.t,
-              bg: Color = Color.Transparent, enabled: Boolean = true, onClick: () -> Unit) {
-    Box(Modifier.size(size).clip(CircleShape).background(bg)
-        .clickable(enabled = enabled, onClick = onClick)
+              bg: Color = Color.Transparent, enabled: Boolean = true, modifier: Modifier = Modifier,
+              onClick: () -> Unit) {
+    // The round buttons ask for the circle ring on a TV; everywhere else the
+    // indication is the app's own, as it was for any other clickable.
+    val source = remember { MutableInteractionSource() }
+    Box(Modifier.size(size).clickable(source, if (isTv()) TvRingCircle else LocalIndication.current,
+                   enabled = enabled, onClick = onClick).background(bg)
+        .then(modifier)
+        .background(bg)
+        .then(modifier).clip(CircleShape)
         .semantics { role = Role.Button; contentDescription = label },
         contentAlignment = Alignment.Center) {
         Glyph(icon, glyph, tint.copy(alpha = tint.alpha * if (enabled) 1f else 0.35f))
@@ -490,12 +514,23 @@ fun MildSlider(value: Float, range: ClosedFloatingPointRange<Float>, label: Stri
     val frac = ((value - range.start) / span).coerceIn(0f, 1f)
     fun at(x: Float) = range.start + (x / widthPx).coerceIn(0f, 1f) * span
     val ink = Mild.t
+    val tv = isTv()
     Box(Modifier.fillMaxWidth().height(36.dp)
         .onSizeChanged { widthPx = it.width.toFloat().coerceAtLeast(1f) }
         .pointerInput(range) { detectTapGestures { onChange(at(it.x)); onDone() } }
         .pointerInput(range) {
             detectHorizontalDragGestures(onDragEnd = onDone, onDragCancel = onDone) { ch, _ -> ch.consume(); onChange(at(ch.position.x)) }
         }
+        // A remote has no finger to drag with: a twentieth of the range a
+        // press, either way, and the ring says where the knob is.
+        .then(if (tv) Modifier.tvFocusable { ev ->
+            val step = span / 20f
+            when (ev.key) {
+                androidx.compose.ui.input.key.Key.DirectionLeft -> { onChange((value - step).coerceIn(range)); onDone(); true }
+                androidx.compose.ui.input.key.Key.DirectionRight -> { onChange((value + step).coerceIn(range)); onDone(); true }
+                else -> false
+            }
+        } else Modifier)
         .semantics { contentDescription = label; stateDescription = "%.2f".format(value) }) {
         Canvas(Modifier.matchParentSize()) {
             val y = size.height / 2; val r = 10.dp.toPx(); val x = r + (size.width - 2 * r) * frac
@@ -547,7 +582,10 @@ fun FadingGrid(columns: androidx.compose.foundation.lazy.grid.GridCells, modifie
 fun MildDialog(title: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit, enabled: Boolean = true,
                note: String? = null, buttons: Boolean = true, content: @Composable ColumnScope.() -> Unit = {}) {
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Mild.sheet)
+        // Capped on a TV so a short question does not stretch across the
+        // whole wide screen.
+        Column(Modifier.then(if (isTv()) Modifier.widthIn(max = 640.dp) else Modifier)
+            .fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Mild.sheet)
             .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp)) {
             Text(title, color = Mild.t, fontSize = 20.sp, fontWeight = FontWeight.Black)
             if (note != null) Text(note, color = Mild.t(0.6f), fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 6.dp))
@@ -566,7 +604,9 @@ fun MildDialog(title: String, confirm: String, onConfirm: () -> Unit, onDismiss:
 fun MildField(value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier,
               onDone: (() -> Unit)? = null, autoFocus: Boolean = false) {
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    var held by remember { mutableStateOf(false) }
     if (autoFocus) androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    TvFieldBack(held)
     Box(modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(11.dp)).background(Mild.t(0.08f))
         .border(1.dp, Mild.t(0.14f), RoundedCornerShape(11.dp)).padding(horizontal = 14.dp),
         contentAlignment = Alignment.CenterStart) {
@@ -577,7 +617,8 @@ fun MildField(value: String, onChange: (String) -> Unit, hint: String, modifier:
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                 imeAction = if (onDone != null) androidx.compose.ui.text.input.ImeAction.Done else androidx.compose.ui.text.input.ImeAction.Default),
             keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { onDone?.invoke() }),
-            modifier = Modifier.fillMaxWidth().then(if (autoFocus) Modifier.focusRequester(focus) else Modifier))
+            modifier = Modifier.fillMaxWidth().tvFieldKeys().onFocusChanged { held = it.isFocused }
+                .then(if (autoFocus) Modifier.focusRequester(focus) else Modifier))
     }
 }
 

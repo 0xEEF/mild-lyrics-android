@@ -1,6 +1,7 @@
 package lyrics.app
 
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -14,6 +15,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -47,9 +50,22 @@ fun Onboarding(set: Settings, queue: Queue, kinds: Kinds, allowed: Boolean, canR
     }
     @Suppress("UNUSED_EXPRESSION") gen
     fun finish() { set.onboarded = true; onDone() }
+    // A remote's Back steps through the setup one step at a time; only the
+    // first step lets the key go on to leave the app, as a phone's would.
+    BackHandler(enabled = step > 0) { step-- }
+    // On a TV the foot's Continue is where the remote stands when a step
+    // opens: the way on is a press away, and the way back up into the step's
+    // own rows is one press up. Re-requested per step, because the foot's
+    // buttons come and go with it and the focus goes with them.
+    val tv = isTv()
+    val continueFocus = remember { FocusRequester() }
+    LaunchedEffect(tv, step) { if (tv) runCatching { continueFocus.requestFocus() } }
 
     Column(Modifier.fillMaxSize().ground(emptyList(), true).windowInsetsPadding(WindowInsets.safeDrawing)) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 24.dp)) {
+        // Capped at a readable measure and held centred, so the step does not
+        // stretch its titles and rows across the whole wide screen.
+        Column(Modifier.weight(1f).align(Alignment.CenterHorizontally).widthIn(max = 720.dp)
+            .verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 24.dp)) {
             Text("STEP ${step + 1} OF 4", color = Mild.t(0.62f), fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.52.sp)
             val (title, note) = when (step) {
                 0 -> "Welcome to Mild Lyrics" to "Word-by-word lyrics for whatever you play. Log in with Spotify and your " +
@@ -116,7 +132,8 @@ fun Onboarding(set: Settings, queue: Queue, kinds: Kinds, allowed: Boolean, canR
             }
             if (step > 0) BigButton("Back") { step-- }
             if (step < 3) BigButton("Skip setup") { finish() }
-            BigButton(if (step == 3) "Start listening" else "Continue", primary = true) {
+            BigButton(if (step == 3) "Start listening" else "Continue", primary = true,
+                      modifier = if (tv) Modifier.focusRequester(continueFocus) else Modifier) {
                 if (step == 1 && canRead) queue.rescan()
                 if (step >= 3) finish() else step++
             }
