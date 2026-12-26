@@ -55,13 +55,17 @@ fun isTv(): Boolean {
     // here is what makes the switch in Settings take effect everywhere isTv()
     // is asked, so it goes into the memo's keys.
     val tvMode = remember(ctx) { lyrics.viewer.Settings(ctx) }.tvMode
+    // The option is a landscape switch, not a device one: a phone turned it on
+    // is in TV mode while it is held wide, and back to the touch view when it
+    // is held up. A TV device is in TV mode either way.
+    val landscape = conf.screenWidthDp > conf.screenHeightDp
     // The feature check goes to the package manager: once per mode, not once
     // per button that asks.
-    return remember(uiMode, ctx, tvMode) {
+    return remember(uiMode, ctx, tvMode, landscape) {
         val tvDevice = (uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK) ==
             android.content.res.Configuration.UI_MODE_TYPE_TELEVISION ||
             !ctx.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_TOUCHSCREEN)
-        tvDevice || tvMode
+        tvDevice || (tvMode && landscape)
     }
 }
 

@@ -221,7 +221,7 @@ fun SettingsTab(set: Settings, nav: Nav, queue: Queue, offsets: Offsets, kinds: 
                 Line("Wallpaper colours for menus") {
                     MildSwitch(set.dynamicColor, "Wallpaper colours") { set.dynamicColor = it; changed() }
                 }
-                Line("TV mode on this device", "Side rail, focus ring and remote keys, even on a portrait screen") {
+                Line("TV mode on this device", "Side rail, focus ring and remote keys while the screen is landscape") {
                     MildSwitch(set.tvMode, "TV mode") { set.tvMode = it; changed() }
                 }
             }

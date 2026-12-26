@@ -221,9 +221,9 @@ fun NowSheet(
     var pull by remember { mutableFloatStateOf(0f) }
     val density = LocalDensity.current
         val conf = androidx.compose.ui.platform.LocalConfiguration.current
-        // The split is what a WIDE screen is for; a phone turned on TV mode
-        // stays portrait and keeps the stack, TV and landscape phones split.
-        val landscape = conf.screenWidthDp > conf.screenHeightDp
+        // The split belongs to TV mode, and TV mode belongs to isTv(): a
+        // landscape phone with the option on splits, a portrait one stacks.
+        val landscape = tv
         val artMax = (conf.screenHeightDp - 120).coerceAtLeast(120).dp
     Box(Modifier.fillMaxSize().graphicsLayer { translationY = pull.coerceAtLeast(0f) }
         .background(Mild.BASE)) {

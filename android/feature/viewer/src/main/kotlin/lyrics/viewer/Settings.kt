@@ -251,8 +251,10 @@ class Settings(context: Context) {
 
     /**
      * Run the TV's chrome and layouts (side rail, focus ring, remote keys) on
-     * this device even though it is not a TV -- for phones and tablets whose
-     * screens are portrait. Off by default: the touch UI stays as it was.
+     * this device while it is held landscape -- for phones and tablets whose
+     * screens are portrait at rest. Off by default: Android TV alone gets the
+     * TV view, and a phone with the option on goes back to the touch view in
+     * portrait.
      */
     var tvMode by flag("tv_mode", false)
 
